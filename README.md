@@ -2,13 +2,18 @@
 
 **[Oğuz Can Köseoğlu](https://github.com/oguzcankoseoglu)** · Kenan Soylu · Evren Geydirici
 
-AçıkHack 2019 · [Türkçe](#türkçe) · [English](#english)
+Benimle Yaz suggests the next word in a Turkish sentence and extracts a short summary from a draft. It works in a local editor or a Chrome extension. We built the original extension for AçıkHack 2019.
+
+[Türkçe](#türkçe) · [Kurulum](#kurulum) · [English](#english) · [API](#api-and-checks)
+
+<picture>
+  <source media="(max-width: 640px)" srcset="screenshots/editor-mobile.webp">
+  <img src="preview.webp" width="100%" alt="Benimle Yaz, “martıların sesini” sözlerinden sonra üç seçenek sunuyor. Üçüncü öneri “duyuyordum”.">
+</picture>
 
 ## Türkçe
 
 Bir cümleye başlayın. **Kelime öner** ile üç olası devam arasından seçim yapın. **Özet çıkar** ile metnin öne çıkan cümlelerini ayrı bir alanda okuyun. **Alıntı ara** ile bir sözün geçtiği Vikisöz sayfasını arayın.
-
-![Benimle Yaz uygulamasında bir sonraki kelimenin seçilmesi](preview.webp)
 
 ### Kurulum
 
