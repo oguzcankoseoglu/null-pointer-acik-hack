@@ -1,47 +1,32 @@
 {
-  "manifest_version": 2,
-  "name": "Null Pointer",
-  "version": "1.0.0",
-  "background": {
-    "page": "./background.html"
+  "manifest_version": 3,
+  "minimum_chrome_version": "127",
+  "name": "Null Pointer · Benimle Yaz",
+  "version": "2.0.0",
+  "description": "Seçtiğiniz Türkçe metni özetleyin, sonraki kelimeyi bulun veya onayınızla Vikisöz'de alıntı arayın.",
+  "icons": { "128": "images/Logo.png" },
+  "background": { "service_worker": "background.js" },
+  "action": {
+    "default_title": "Benimle Yaz",
+    "default_popup": "popup.html"
   },
-  "browser_action": {
-    "default_title": "Null Pointer",
-    "default_icon": {
-      "16": "images/Logo.png",
-      "32": "images/Logo.png",
-      "48": "images/Logo.png",
-      "128": "images/Logo.png"
-    }
+  "permissions": ["activeTab", "scripting", "contextMenus"],
+  "host_permissions": ["http://127.0.0.1/*"],
+  "content_security_policy": {
+    "extension_pages": "default-src 'self'; script-src 'self'; connect-src http://127.0.0.1:5000; object-src 'none'; base-uri 'none'"
   },
-  "permissions": [
-    "contextMenus",
-    "contentSettings",
-    "cookies",
-    "idle",
-    "tabs",
-    "https://*/* ",
-    "http://*/* ",
-    "activeTab"
-  ],
   "commands": {
     "get_suggestion": {
-      "suggested_key": {
-        "default": "Ctrl+Space"
-      },
-      "description": "Toggle Null Pointer"
+      "suggested_key": { "default": "Ctrl+Space" },
+      "description": "Sonraki kelimeyi öner"
     },
     "get_paraphrase": {
-      "suggested_key": {
-        "default": "Alt+P"
-      },
-      "description": "Get Paraphrase"
+      "suggested_key": { "default": "Alt+P" },
+      "description": "Vikisöz aramasını hazırla"
     },
     "get_summary": {
-      "suggested_key": {
-        "default": "Alt+S"
-      },
-      "description": "Get Summary"
+      "suggested_key": { "default": "Alt+S" },
+      "description": "Seçimi özetle"
     }
   }
 }

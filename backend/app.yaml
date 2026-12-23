@@ -1,1 +1,6 @@
-runtime: python37
+runtime: python312
+entrypoint: gunicorn --bind :$PORT --workers 1 --threads 4 --timeout 20 main:app
+handlers:
+  - url: /.*
+    script: auto
+    secure: always

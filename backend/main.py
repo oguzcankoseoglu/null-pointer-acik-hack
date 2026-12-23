@@ -1,126 +1,150 @@
-from flask import Flask, request
-from flask_restful import Api
-from os import environ
+"""Null Pointer local API. Only an explicit attribution request leaves this app."""
+
 import json
-from flask_cors import cross_origin
-import logging
-import tensorflow as tf
-import os
-from MyModel import MyModel
-from MyHTMLParser import MyHTMLParser
-from keras_preprocessing.text import Tokenizer
-import io
+import re
+
+from flask import Flask, jsonify, request
 import requests
-from OpenSSL import SSL
-context = SSL.Context(SSL.TLSv1_2_METHOD)
-context.use_privatekey_file('./keyac.pem')
-context.use_certificate_file('./certac.pem')
-# log = logging.getLogger('werkzeug')
-# log.setLevel(logging.ERROR)
+from werkzeug.exceptions import BadRequest, HTTPException, MethodNotAllowed, UnsupportedMediaType
 
-app = Flask(__name__, static_url_path='', static_folder='public')
+if __package__:
+    from .language import local_model, summarize, words
+else:
+    from language import local_model, summarize, words
 
-file_path = "./res/out.txt"
+app = Flask(__name__, static_url_path="", static_folder="public")
+app.config["MAX_CONTENT_LENGTH"] = 64 * 1024
+app.json.ensure_ascii = False
 
-# text = io.open(file_path, "r", encoding="ISO8859-9").read()
-text = io.open(file_path, "r", encoding="ISO8859-9").read()
+WIKIQUOTE_URL = "https://tr.wikiquote.org/w/api.php"
+USER_AGENT = "NullPointer/1.0 (https://github.com/oguzcankoseoglu/null-pointer-acik-hack)"
 
-tokenizer = Tokenizer()
-tokenizer.fit_on_texts([text])
 
-encoded = tokenizer.texts_to_sequences([text])[0]
+@app.before_request
+def check_request():
+    # The catch-all public file route would otherwise shadow Flask's 405.
+    if request.endpoint == "static" and request.path in {"/suggest", "/summary", "/paraphrase"}:
+        raise MethodNotAllowed(valid_methods=["POST"])
+    # A browser can issue simple text/plain requests without a preflight.
+    # Refuse unrelated sites before a request can trigger a Wikiquote lookup.
+    origin = request.headers.get("Origin")
+    if request.method == "POST" and origin:
+        extension = re.fullmatch(r"chrome-extension://[a-p]{32}", origin)
+        if not extension and origin != request.host_url.rstrip("/"):
+            return jsonify(error="Use the local page or Chrome extension."), 403
 
-word2idx = tokenizer.word_index
-idx2word = tokenizer.index_word
 
-BATCH_SIZE = 256
-embedding_dim = 100
-units = 512
-vocab_size = len(tokenizer.word_index) + 1
+@app.after_request
+def response_headers(response):
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["Referrer-Policy"] = "no-referrer"
+    if request.method == "POST":
+        response.headers["Cache-Control"] = "no-store"
+    return response
 
-model = MyModel(vocab_size, embedding_dim, units, BATCH_SIZE)
-optimizer = tf.optimizers.Adam()
-checkpoint_dir = "./models/new_out"
-checkpoint_prefix = os.path.join(checkpoint_dir, "ckpt")
-checkpoint = tf.train.Checkpoint(optimizer=optimizer, model=model)
 
-checkpoint.restore(tf.train.latest_checkpoint(checkpoint_dir)).expect_partial()
+@app.errorhandler(HTTPException)
+def http_error(error):
+    # Keep useful headers such as Allow on a 405. Never include a traceback.
+    response = error.get_response()
+    message = {
+        413: "Request too large. Send at most 64 KiB.",
+        500: "The service could not process this request.",
+    }.get(error.code, error.description)
+    response.set_data(app.json.dumps({"error": message}))
+    response.mimetype = "application/json"
+    return response
 
-@app.route("/summary", methods=["POST"])
-@cross_origin(headers=['Content-Type'])
-def summary():
-    res = requests.post("https://turkcemetinozetleme.teaddict.net/ozetle/api/new", data={
-        "contextOfText":request.data.decode()
-    }, headers={
-        "content-type": "application/x-www-form-urlencoded; charset=UTF-8;"
-    })
-    print(res.text)
-    response = app.response_class(
-        response=json.dumps({"summary" : res.json()}),
-        status=200,
-        mimetype='application/json'
-    )
-    return response, 200
 
-@app.route("/paraphrase", methods=["POST"])
-@cross_origin(headers=['Content-Type'])
-def paraphrase():
-    base_url = "https://tr.m.wikiquote.org/w/index.php?search="
-    query = request.data.decode().replace(" ", "+")
-    res = requests.post(base_url+query+"&ns0=1", data={
-        "contextOfText":request.data.decode()
-    }, headers={
-        "content-type": "application/x-www-form-urlencoded; charset=UTF-8;"
-    })
-    parser = MyHTMLParser()
-    # print(res.text)
-    parser.feed(res.text)
-    response = app.response_class(
-        response=json.dumps({"paraphrase" : parser.found}, ensure_ascii=False),
-        status=200,
-        mimetype='application/json'
-    )
-    return response, 200
+def request_text(limit=10_000):
+    if request.mimetype != "text/plain" and not request.is_json:
+        raise UnsupportedMediaType("Use text/plain or application/json with a text field.")
+    charset = request.mimetype_params.get("charset", "utf-8").lower()
+    if charset not in {"utf8", "utf-8"}:
+        raise UnsupportedMediaType("Send UTF-8 text.")
+    try:
+        text = request.get_data(cache=False).decode("utf-8-sig")
+        if request.is_json:
+            body = json.loads(text)
+            if not isinstance(body, dict) or not isinstance(body.get("text"), str):
+                raise BadRequest("Provide a JSON object with a text string.")
+            text = body["text"]
+            text.encode("utf-8")  # JSON escapes may contain unpaired surrogates
+    except (ValueError, RecursionError) as error:
+        raise BadRequest("Check the UTF-8 encoding and JSON syntax.") from error
+    if len(text) > limit:
+        raise BadRequest(f"Use at most {limit} characters.")
+    if "\x00" in text or not words(text):
+        raise BadRequest("Enter at least one word of text.")
+    return text.strip()
 
-@app.route("/", methods=["GET"])
+
+@app.get("/")
 def homepage():
     return app.send_static_file("homepage.html")
-    # return "Ne baktın yarram."
 
-@app.route("/suggest", methods=["POST"])
-@cross_origin(headers=['Content-Type'])
-def predict():
+
+@app.post("/suggest")
+def suggest():
+    text = request_text()
     try:
-        out_string = ""
-        start_string = request.data.decode().lower()
-        n_words = 5
-        hidden = [tf.zeros((1, units))]
+        model = local_model()
+    except (OSError, ValueError):
+        return jsonify(error="The local training corpus is unavailable."), 503
+    return jsonify(model.predict(text))
 
-        for i in range(n_words):
-            start_words = start_string.split()
-            input_eval = [word2idx[i] for i in start_words]
-            input_eval = tf.expand_dims(input_eval, 0)
 
-            predictions, hidden = model(input_eval, hidden)
+@app.post("/summary")
+def summary():
+    return jsonify(summary=summarize(request_text()))
 
-            predicted_id = tf.argmax(predictions[-1]).numpy()
 
-            start_string += " " + idx2word[predicted_id]
-            out_string += " " + idx2word[predicted_id]
+def wikiquote_title(text):
+    # Search main-space pages for the phrase. A page title is a possible source,
+    # never proof of authorship. Keep search terms within the quoted phrase.
+    phrase = " ".join(text.replace('"', ' ').split())
+    params = {
+        "action": "query", "format": "json", "formatversion": 2,
+        "list": "search", "srnamespace": 0, "srlimit": 1,
+        "srprop": "", "srsearch": f'"{phrase}"',
+    }
+    with requests.get(
+        WIKIQUOTE_URL, params=params, headers={"User-Agent": USER_AGENT},
+        timeout=(3, 5), allow_redirects=False, stream=True,
+    ) as response:
+        if response.status_code != 200:
+            raise ValueError("Unexpected status")
+        payload = bytearray()
+        for block in response.iter_content(chunk_size=4096):
+            if len(payload) + len(block) > 64 * 1024:
+                raise ValueError("Oversized response")
+            payload.extend(block)
+    data = json.loads(payload)
+    results = data["query"]["search"]
+    if not isinstance(results, list):
+        raise ValueError("Invalid search response")
+    if not results:
+        return None
+    title = results[0]["title"]
+    if not isinstance(title, str) or not title.strip() or len(title) > 300:
+        raise ValueError("Invalid page title")
+    title.encode("utf-8")
+    return title.strip()
 
-        print(out_string)
-        response = app.response_class(
-            response=json.dumps({"prediction" : out_string}, ensure_ascii=False),
-            status=200,
-            mimetype='application/json'
-        )
-        return response, 200
-    except Exception as e:
-        print(e)
-        print(e.with_traceback())
 
-port = int(environ.get("PORT", 5000))
-# app.run(host="0.0.0.0", debug=True, port=port)
-# app.run(host="0.0.0.0", debug=True, port=port, ssl_context=("certac.pem", "keyac.pem"))
-app.run(host="0.0.0.0", debug=True, port=port)
-# app.run(host="0.0.0.0", port=port)
+@app.post("/paraphrase")
+def paraphrase():
+    text = request_text(limit=300)
+    try:
+        title = wikiquote_title(text)
+    except requests.Timeout:
+        return jsonify(error="Wikiquote timed out. Try again later."), 504
+    except (requests.RequestException, ValueError, KeyError, TypeError, RecursionError):
+        return jsonify(error="Wikiquote is unavailable. Try again later."), 502
+    if not title:
+        return jsonify(error="No matching Turkish Wikiquote page found."), 404
+    return jsonify(paraphrase=title)
+
+
+if __name__ == "__main__":
+    app.run(host="127.0.0.1", port=5000, debug=False)

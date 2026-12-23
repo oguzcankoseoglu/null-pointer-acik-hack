@@ -1,0 +1,259 @@
+@font-face {
+  font-family: 'DM Sans';
+  src: url(/fonts/dm-latin.woff2) format('woff2');
+  font-weight: 400 700;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'DM Sans';
+  src: url(/fonts/dm-latin-ext.woff2) format('woff2');
+  font-weight: 400 700;
+  font-display: swap;
+  unicode-range: U+0100-024F, U+1E00-1EFF;
+}
+@font-face {
+  font-family: 'Source Serif 4';
+  src: url(/fonts/serif-latin.woff2) format('woff2');
+  font-weight: 500;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Source Serif 4';
+  src: url(/fonts/serif-latin-ext.woff2) format('woff2');
+  font-weight: 500;
+  font-display: swap;
+  unicode-range: U+0100-024F, U+1E00-1EFF;
+}
+@font-face {
+  font-family: 'Source Serif 4';
+  src: url(/fonts/serif-i-latin.woff2) format('woff2');
+  font-weight: 500;
+  font-style: italic;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Source Serif 4';
+  src: url(/fonts/serif-i-latin-ext.woff2) format('woff2');
+  font-weight: 500;
+  font-style: italic;
+  font-display: swap;
+  unicode-range: U+0100-024F, U+1E00-1EFF;
+}
+
+:root {
+  --ink: #142e2c;
+  --muted: #52635d;
+  --accent: #006459;
+  --rule: #d8dacd;
+  --page: #f5f3e9;
+  --paper: #fffefa;
+  --serif: 'Source Serif 4', Georgia, serif;
+}
+* {
+  box-sizing: border-box;
+}
+[hidden] {
+  display: none !important;
+}
+body {
+  width: 428px;
+  margin: 0;
+  padding: 14px 20px 16px;
+  background: var(--page);
+  color: var(--ink);
+  font:
+    400 13px/1.45 'DM Sans',
+    sans-serif;
+}
+header,
+.tools,
+.actions,
+footer,
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+h1,
+h2,
+p {
+  margin: 0;
+}
+header {
+  margin: 0 2px 12px;
+}
+h1 {
+  font: 500 39px/1.05 var(--serif);
+  letter-spacing: -0.055em;
+}
+em,
+a {
+  color: var(--accent);
+}
+.kicker {
+  font-size: 10px;
+  text-transform: uppercase;
+  color: var(--accent);
+  letter-spacing: 0.17em;
+  font-weight: 700;
+  margin-bottom: 3px;
+}
+.art {
+  position: relative;
+  width: 70px;
+}
+.art::before {
+  content: '';
+  position: absolute;
+  inset: 12% 0 0 5%;
+  border-radius: 50%;
+  background: #c9e6d9;
+}
+.art img {
+  display: block;
+  width: 94%;
+  filter: grayscale(1) contrast(1.7) brightness(1.2);
+  mix-blend-mode: multiply;
+}
+main {
+  background: var(--paper);
+  border: 1px solid #ced2c4;
+  border-radius: 13px;
+  padding: 0 14px 14px;
+}
+.tools {
+  min-height: 40px;
+  border-bottom: 1px solid var(--rule);
+}
+label,
+h2 {
+  font-size: 13px;
+  font-weight: 700;
+}
+button,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+button {
+  border: none;
+  background: none;
+  padding: 4px 2px;
+  color: var(--accent);
+  font-weight: 600;
+  cursor: pointer;
+}
+button:hover {
+  text-decoration: underline;
+}
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+textarea {
+  width: 100%;
+  display: block;
+  font: 500 17px/1.42 var(--serif);
+  resize: none;
+  border: none;
+  background: none;
+  padding: 0 2px;
+  margin: 9px 0;
+}
+textarea::placeholder {
+  color: #687773;
+}
+.row {
+  color: var(--muted);
+  font-size: 12px;
+}
+#count {
+  font-variant-numeric: tabular-nums;
+}
+.actions {
+  margin-top: 10px;
+}
+.actions button,
+#words button,
+#confirm {
+  border-radius: 7px;
+  border: 1px solid #aebeb6;
+  padding: 9px 6px;
+  flex: auto;
+}
+.actions button:hover,
+#words button:hover {
+  background: #e5f1ea;
+  text-decoration: none;
+}
+#suggest,
+#confirm {
+  background: var(--accent);
+  color: white;
+  border: 1px solid var(--accent);
+  padding-inline: 12px;
+}
+#suggest:hover,
+#confirm:hover {
+  background: #004b44;
+}
+button:disabled {
+  opacity: 0.55;
+  cursor: default;
+  text-decoration: none;
+}
+#result,
+#consent {
+  border-top: 1px solid var(--rule);
+  padding-top: 11px;
+  margin-top: 12px;
+}
+#result .row {
+  color: var(--ink);
+}
+#output {
+  font: 500 16px/1.4 var(--serif);
+  margin-top: 3px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 105px;
+  overflow: auto;
+}
+#words {
+  display: flex;
+  gap: 7px;
+  margin-top: 9px;
+  flex-wrap: wrap;
+}
+#words:empty,
+#output:empty {
+  display: none;
+}
+#words button {
+  overflow-wrap: anywhere;
+  max-width: 100%;
+  font-size: 15px;
+  padding: 5px 8px;
+}
+#consent p {
+  margin-bottom: 10px;
+}
+#status {
+  margin-top: 10px;
+}
+.error {
+  color: #9e321b;
+}
+footer {
+  margin: 12px 3px 0;
+  color: var(--muted);
+  font-size: 12px;
+  align-items: start;
+}
+svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  flex: none;
+}

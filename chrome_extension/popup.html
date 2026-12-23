@@ -1,55 +1,72 @@
-﻿<!DOCTYPE HTML>
-<html>
-<head>
-  <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
-</head>
-<style>
-  html {
-    font-family: Helvetica, Sans Serif;
-    font-size: 1em;
-  }
-  #page { margin: 1em; min-width: 20em}
-  #msg { white-space: nowrap; overflow: visible; display: block; min-height: 1em;}
-  #info { text-align: right; width: 100%; font-size: 0.8em; color: #777; white-space: nowrap; float: right; clear:both}
-  a { color: #777; text-decoration: underline}
-  a:hover { color: #99f; text-decoration: none}
-  #inputtext {width: 100%; min-height: 10em;}
-  hr { width:100%; height: 1px; margin: 2px 0px 2px 0px; display: inline-block}
-  .btn {cursor:pointer; min-width: 5em; }
-  .sep {width:100%; height:1px; background: #aaa; margin-bottom:4px}
-  .list-item {margin: 1em;}
-</style>
-<body style="background-color: #777;">
-  <div id="page">
-    <div id="customtext" style="clear:both;">
-      <img src="./images/Logo+Ad.png" style="height: 10em; width: 100%;">
-      <div class="sep"></div>
-    </div>
-    <div style="clear:both">
-      <div id="msg">
-        <ul style="color: azure; font-weight: bold; font-size: medium;">
-          <li class="list-item">
-            Öneri: CTRL+Boşluk
-          </li>
-          <li class="list-item">
-            Alıntı: Alt+P
-          </li>
-          <li class="list-item">
-            Özet  Alt+S
-          </li>
-        </ul>
+<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="utf-8" />
+    <title>Benimle Yaz</title>
+    <link rel="stylesheet" href="popup.css" />
+    <script src="popup.js" defer></script>
+  </head>
+  <body>
+    <header>
+      <div>
+        <p class="kicker">Türkçe yazı asistanı</p>
+        <h1>Benimle <em>Yaz</em></h1>
       </div>
-    </div>
-    
-    <!-- <div id="info">
-      <div class="sep"></div>
-      <span style="float:left; clear:both">
-        Metin kutular&#305;na yazarken otomatik &#231;evrimi <b>CTRL+Boşluk</b> ile a&#231;&#305;p kapatabilirsiniz.
-      </span>
-    </div> -->
-  </div>
-  <script src="lib/deasciifier.min.js"></script>
-  <script src="popup.js"></script>
-  <script src="lib/deasciifier.patterns.min.js"></script>
-</body>
+      <div class="art"><img src="images/Logo.png" alt="" /></div>
+    </header>
+    <main>
+      <div class="tools">
+        <label for="source">Metniniz</label>
+        <button id="sample">Örnek metinle başla</button>
+        <button id="undo" hidden>Son kelimeyi geri al</button>
+      </div>
+      <textarea
+        id="source"
+        placeholder="Sayfada bir metin seçin veya buraya yazın…"
+        rows="3"
+        spellcheck="false"
+        autocomplete="off"
+        aria-describedby="count"
+      ></textarea>
+      <div class="row">
+        <span id="count"></span>
+        <button id="copyText" hidden>Metni kopyala</button>
+      </div>
+      <div class="actions">
+        <button id="suggest" title="Ctrl+Boşluk">Kelime öner</button>
+        <button id="summary" title="Alt+S">Özet çıkar</button>
+        <button id="quote" title="Alt+P" aria-expanded="false" aria-controls="consent">
+          Alıntı ara
+        </button>
+      </div>
+      <section id="consent" hidden>
+        <p>
+          Yukarıdaki metin <strong>Vikisöz’e (Wikiquote)</strong> arama ifadesi olarak
+          gönderilecek. Özel bilgilerinizi paylaşmayın.
+        </p>
+        <div class="row">
+          <button id="cancel">Vazgeç</button><button id="confirm">Vikisöz’de ara ↗</button>
+        </div>
+      </section>
+      <p id="status" role="status" hidden></p>
+      <section id="result" aria-live="polite" hidden>
+        <div class="row">
+          <h2 id="heading"></h2>
+          <button id="copyResult">Kopyala</button>
+        </div>
+        <p id="output"></p>
+        <div id="words"></div>
+      </section>
+    </main>
+    <footer>
+      <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true">
+        <rect x="4" y="10" width="16" height="11" rx="2" />
+        <path d="M7 10V7a5 5 0 0 1 10 0v3M12 14v3" />
+      </svg>
+      <span
+        >Öneri ve özet bilgisayarınızda hazırlanır. Yalnızca onayladığınız arama Vikisöz’e
+        gönderilir.</span
+      >
+    </footer>
+  </body>
 </html>

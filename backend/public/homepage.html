@@ -1,114 +1,110 @@
-<!DOCTYPE html>
-<html lang="en">
+<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Benimle Yaz · Türkçe yazı asistanı</title>
+    <link rel="icon" href="/img/Logo.png" />
+    <link rel="stylesheet" href="/style.css" />
+    <script src="/index.js" defer></script>
+  </head>
+  <body>
+    <main>
+      <header>
+        <div>
+          <p class="kicker">Türkçe yazı asistanı</p>
+          <h1>Benimle <em>Yaz</em></h1>
+          <p class="intro">
+            Bir sonraki kelimeyi bulun, metninizi özetleyin veya bir alıntı arayın.
+          </p>
+        </div>
+        <div class="art"><img src="/img/Logo.png" alt="" /></div>
+      </header>
 
-<head>
-  <meta charset="UTF-8">
-  <link rel="shortcut icon" href="./img/Logo.png" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Null Pointer</title>
-  <link rel="stylesheet" href="https://maxcdn.bootstrapcdn.com/font-awesome/4.5.0/css/font-awesome.min.css">
-  <link rel="shortcut icon" src>
-  <style>
-    #textbox {
-      height: 200px;
-      width: 500px;
-    }
+      <section class="paper" aria-label="Yazı alanı">
+        <div class="tools">
+          <label for="textbox">Metniniz</label>
+          <button id="sample" type="button">Örnek metinle başla</button>
+          <button id="undo" type="button" hidden>Son kelimeyi geri al</button>
+        </div>
+        <textarea
+          id="textbox"
+          rows="5"
+          spellcheck="true"
+          aria-describedby="hint"
+          placeholder="Bir sabah vapura bindiğimde…"
+          aria-keyshortcuts="Control+Enter Meta+Enter"
+        ></textarea>
+        <div class="counter">
+          <span id="hint">Kelime önerisi için <kbd>Ctrl</kbd> + <kbd>Enter</kbd></span>
+          <span id="count">0 / 10.000</span>
+        </div>
+        <div class="actions">
+          <button id="suggest" type="button" class="primary">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M3 20l5-1L21 6l-4-4L4 15zM14 5l4 4M3 21h18" />
+            </svg>
+            Kelime öner
+          </button>
+          <button id="summary" type="button">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M3 5h18M3 10h14M3 15h18M3 20h10" />
+            </svg>
+            Özet çıkar
+          </button>
+          <button id="quote" type="button" aria-haspopup="dialog">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path
+                d="M10 5C5 6 3 10 3 15v4h7v-7H6q0-3 4-5zM21 5c-5 1-7 5-7 10v4h7v-7h-4q0-3 4-5z"
+              />
+            </svg>
+            Alıntı ara
+          </button>
+        </div>
+        <div id="result" aria-live="polite" aria-atomic="true" hidden>
+          <h2 id="heading"></h2>
+          <p id="output"></p>
+          <div id="options"></div>
+        </div>
+      </section>
+      <p class="privacy">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <rect x="4" y="10" width="16" height="11" rx="2" />
+          <path d="M7 10V7a5 5 0 0 1 10 0v3M12 14v3" />
+        </svg>
+        <span
+          >Öneri ve özet bu sunucuda hazırlanır. Yalnızca onayladığınız arama Vikisöz’e
+          gönderilir.</span
+        >
+      </p>
+      <footer>
+        <strong>Null Pointer · AçıkHack 2019</strong>
+        <span>Oğuz Can Köseoğlu · Kenan Soylu · Evren Geydirici</span>
+      </footer>
+    </main>
 
-    .button1 {
-      margin: 2em;
-      border: 1px #333 solid;
-      padding: 10px;
-      background-color: grey;
-      -webkit-border-radius: 40px;
-      -moz-border-radius: 40px;
-      border-radius: 40px;
-      cursor: pointer;
-    }
-
-    input[type=submit] {
-      -webkit-transition: all 0.3s ease-in-out;
-      -moz-transition: all 0.3s ease-in-out;
-      -o-transition: all 0.3s ease-in-out;
-      -ms-transition: all 0.3s ease-in-out;
-      transition: all 0.3s ease-in-out;
-    }
-
-    .button1:hover {
-      background-color: #007f7f;
-      border-radius: 10px;
-      box-shadow: 0px 0px 10px #555;
-    }
-
-    .arrow {
-      border-right: 2px solid black;
-      border-bottom: 2px solid black;
-      width: 10px;
-      height: 10px;
-      transform: rotate(-45deg);
-      margin-top: 40px;
-    }
-
-    ul {
-      list-style: none;
-      padding: 0;
-    }
-
-    li {
-      padding-bottom: 10px;
-      padding-left: 2em;
-    }
-
-    li:before {
-      content: "\f00c";
-      /* FontAwesome Unicode */
-      font-family: FontAwesome;
-      display: inline-block;
-      margin-left: -1.3em;
-      /* same as padding-left set on li */
-      width: 1.3em;
-      /* same as padding-left set on li */
-    }
-
-    .pred-item {
-      border: 1px solid black;
-      margin: 5px;
-      border-radius: 40px;
-      padding: 5px;
-    }
-
-    .pred-item:hover {
-      background-color: #007f7f;
-    }
-  </style>
-</head>
-
-<body style="background-color: rgba(226, 114, 15,0.8);">
-  <div style="text-align: center">
-    <img src="./img/Logo+Ad.png" width="505px;">
-  </div>
-  <div style="text-align: center">
-    <input onclick="getSuggestion()" type="button" class="button1" value="Kelime Öner">
-    <input onclick="getSummary()" type="button" class="button1" value="Özet Çıkar">
-    <input onclick="getParaphrase()" type="button" class="button1" value="Alıntı Yap">
-  </div>
-  <div style="text-align: center">
-    <textarea id="textbox"></textarea>
-  </div>
-
-  <div id="pop-up" style="display: none;">
-    <ul>
-      <li class="pred-item" onclick="appendFirstSuggestion()" style="cursor:pointer;" id="li1"></li>
-      <li class="pred-item" onclick="appendSecondSuggestion()" style="cursor:pointer;" id="li2"></li>
-      <li class="pred-item" onclick="appendThirdSuggestion()" style="cursor:pointer;" id="li3"></li>
-    </ul>
-  </div>
-
-  <div id="error-renderer" style="display: none;">
-    <p id="error-text"></p>
-  </div>
-
-</body>
-
-<script src="./index.js"></script>
-
+    <dialog id="lookup" aria-labelledby="lookup-title" aria-describedby="disclosure">
+      <form id="search">
+        <h2 id="lookup-title">Vikisöz’de alıntı ara</h2>
+        <p id="disclosure">
+          Yalnızca aşağıdaki arama ifadesi Vikisöz’e (Wikiquote) gönderilir. Özel bilgilerinizi
+          paylaşmayın.
+        </p>
+        <label for="query">Konu veya kişi</label>
+        <input
+          id="query"
+          type="text"
+          placeholder="Örneğin, İstanbul"
+          maxlength="300"
+          required
+          pattern=".*\S.*"
+          autofocus
+        />
+        <div class="actions">
+          <button id="cancel" type="button">Vazgeç</button>
+          <button class="primary" type="submit">Gönder ve ara</button>
+        </div>
+      </form>
+    </dialog>
+  </body>
 </html>

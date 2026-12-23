@@ -1,38 +1,33 @@
-#include<stdio.h>
-int main(){
-	FILE *in=fopen("in.txt", "r");
-	FILE *out=fopen("out.txt", "w");
-	if(in==NULL){
-		printf("Dosya açýlamadý\n");
-		return -1;
-	}
-	char c;
-	char state='.'; //  ' ',   '.',   'a'
-	int i=0;
-	while(1){
-		if( fscanf(in, "%c" , &c) == EOF) break;
-		
-		if(c==' ' || c=='\n' || c=='\r'){
-			if(state=='a') state=' ';
-		}
-		else if(c=='.' || c=='—' || c=='?' || c=='!'){
-			if(state!='.'){
-				fprintf(out, ".\n");
-				state = '.';
-			}
-		}
-		else{ //harf
-			if(state==' ')fprintf(out, " ");
-			
-			state='a';
-			
-			fprintf(out, "%c",c);
-		}
-		i++;
-		if(i%10000==0)printf("%dk karakter okundu\n",i/1000,c);
-	}
-	printf("bitti\n");
-	fclose(in);
-	fclose(out);
-	return 0;
+/* Optional text preparation utility. Use stdin/stdout to keep input files intact. */
+#include <ctype.h>
+#include <stdio.h>
+#include <stdlib.h>
+
+/* Collapse white space and terminate each nonempty sentence exactly once.
+   UTF-8 bytes other than the ASCII delimiters are passed through unchanged. */
+static int normalize(void) {
+    int c;
+    int writing = 0, pending_space = 0;
+    while ((c = getchar()) != EOF) {
+        if (isspace((unsigned char)c)) {
+            pending_space = writing;
+        } else if (c == '.' || c == '?' || c == '!') {
+            if (writing && fputs(".\n", stdout) == EOF) return 0;
+            writing = pending_space = 0;
+        } else {
+            if (pending_space && putchar(' ') == EOF) return 0;
+            if (putchar(c) == EOF) return 0;
+            writing = 1;
+            pending_space = 0;
+        }
+    }
+    if (ferror(stdin)) return 0;
+    if (writing && fputs(".\n", stdout) == EOF) return 0;
+    return fflush(stdout) == 0;
+}
+
+int main(void) {
+    if (normalize()) return EXIT_SUCCESS;
+    perror("Text conversion failed");
+    return EXIT_FAILURE;
 }

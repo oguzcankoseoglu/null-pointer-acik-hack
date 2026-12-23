@@ -1,37 +1,38 @@
-import torch
-from transformers import BertTokenizer, BertModel
+"""Optional BERT fill-mask experiment. No downloads unless invoked explicitly."""
 
-# OPTIONAL: if you want to have more information on what's happening, activate the logger as follows
-import logging
-logging.basicConfig(level=logging.INFO)
+import argparse
 
-# Load pre-trained model tokenizer (vocabulary)
-tokenizer = BertTokenizer.from_pretrained('bert-base-multilingual-cased')
 
-# Encode a text inputs
-text = "Benim en fazla" 
-indexed_tokens = tokenizer.encode(text)
+def fill_mask(text):
+    import torch
+    from transformers import AutoModelForMaskedLM, AutoTokenizer
 
-# Convert indexed tokens in a PyTorch tensor
-tokens_tensor = torch.tensor([indexed_tokens])
+    name = "google-bert/bert-base-multilingual-cased"
+    tok = AutoTokenizer.from_pretrained(name)
+    inputs = tok(text, return_tensors="pt")
+    positions = (inputs["input_ids"][0] == tok.mask_token_id).nonzero(as_tuple=True)[0]
+    if len(positions) != 1 or inputs["input_ids"].shape[1] > 512:
+        raise ValueError("Use one [MASK] and at most 512 tokens including special tokens.")
+    model = AutoModelForMaskedLM.from_pretrained(name).eval()
+    with torch.inference_mode():
+        logits = model(**inputs).logits[0, positions.item()]
+        candidates = logits.topk(3).indices.tolist()
+    return tok.convert_ids_to_tokens(candidates)
 
-# Load pre-trained model (weights)
-model = BertModel.from_pretrained('bert-base-multilingual-cased')
 
-# Set the model in evaluation mode to deactivate the DropOut modules
-# This is IMPORTANT to have reproducible results during evaluation!
-model.eval()
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("phrase", help='Example: "Benim en [MASK] sevdiğim şey."')
+    args = parser.parse_args()
+    if args.phrase.count("[MASK]") != 1:
+        parser.error("Include exactly one [MASK] in the phrase.")
+    try:
+        print(", ".join(fill_mask(args.phrase)))
+    except ImportError:
+        parser.error("This optional experiment requires torch and transformers.")
+    except (OSError, ValueError) as error:
+        parser.error(str(error))
 
-# If you have a GPU, put everything on cuda
-# tokens_tensor = tokens_tensor.to('cuda')
-# model.to('cuda')
 
-# Predict all tokens
-with torch.no_grad():
-    outputs = model(tokens_tensor)
-    predictions = outputs[0]
-
-# get the predicted next sub-word (in our case, the word 'man')
-predicted_index = torch.argmax(predictions[0, -1, :]).item()
-predicted_text = tokenizer.decode(indexed_tokens + [predicted_index])
-print(predicted_text)
+if __name__ == "__main__":
+    main()

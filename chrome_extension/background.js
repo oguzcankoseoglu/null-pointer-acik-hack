@@ -1,207 +1,143 @@
-var MSG_CONVERT_FULL_TEXT = "T\u00FCm metni \u00E7evirmek istedi\u011Finizden emin misiniz?";
-var MSG_CHARS_REPLACED = " karakter de\u011Fi\u015Ftirildi";
-var MSG_AUTO_CONVERT_ON = "Otomatik \u00E7evrim A\u00C7IK";
-var MSG_AUTO_CONVERT_OFF = "Otomatik \u00E7evrim KAPALI";
-var MSG_TEXT_WILL_BE_AUTO_CONVERTED = "Se\u00E7ili kutuya T\u00FCrk\u00E7e karakterler siz yazarken otomatik olarak eklenecek";
-var MSG_TEXT_WONT_BE_AUTO_CONVERTED = "Se\u00E7ili kutu i\u00E7in T\u00FCrk\u00E7e karakterler otomatik olarak \u00E7evrilmeyecek";
-var ICON_NOTIFICATION = "g-logo.png";
-var MSG_CONVERT_TURKISH = "T\u00FCrk\u00E7e karakterleri \u00E7evir (Deasciify)";
-
-// Deasciifier
-var deasciifier = Deasciifier;
-
-function deasciifyInput(input) {
-  // Deasciify the text
-  var text = input.text;
-  var isHTML = input.isHTML;
-  var selectionStart = input.selectionStart;
-  var selectionEnd = input.selectionEnd;
-  var result = null;
-  if (isHTML) {
-    // HTML. Always convert full text:
-    if (!confirm(MSG_CONVERT_FULL_TEXT)) {
-      return null;
-    }
-    result = MEA.HtmlDeasciifier.deasciify(text);
-  } else {
-    // Plain text
-    if (selectionStart != selectionEnd) {
-      // only selected part
-      result = deasciifier.deasciifyRange(text, selectionStart, selectionEnd);
-    } else {
-      // full text
-      if (!confirm(MSG_CONVERT_FULL_TEXT)) {
-        return null;
-      }
-      result = deasciifier.deasciify(text);
-    }
-  }
-  return result;
-}
-
-chrome.runtime.onMessage.addListener(function (request, sender, sendResponse) {
-  var msg = request;
-  switch (msg.message) {
-    case "TEXT_TO_DEASCIIFY":
-      {
-        var result = deasciifyInput(msg.input);
-        if (result) {
-          var toggledCharCnt =
-            result.changedPositions ? result.changedPositions.length : 0;
-          // Send back the result.
-          sendResponse({
-            message: "DEASCIIFIED_TEXT",
-            text: result.text,
-            selectionStart: msg.input.selectionStart,
-            selectionEnd: msg.input.selectionEnd
-          });
-          if (sender && sender.tab) {
-            setBrowserActionUI(sender.tab.id, toggledCharCnt);
-          }
-        }
-      }
-      break;
-
-    case "NOTHING_TO_DEASCIIFY":
-      chrome.browserAction.setPopup({ popup: "popup.html" });
-      break;
-
-    case "DEASCIIFY_HANDLER_ON":
-      showNotification(MSG_AUTO_CONVERT_ON,
-        MSG_TEXT_WILL_BE_AUTO_CONVERTED, 3500);
-      break;
-
-    case "DEASCIIFY_HANDLER_OFF":
-      showNotification(MSG_AUTO_CONVERT_OFF,
-        MSG_TEXT_WONT_BE_AUTO_CONVERTED, 3500);
-      break;
-
-    case "DEASCIIFY_TYPED_TEXT":
-      {
-        var text = msg.text;
-        if (text) {
-          var converted = null;
-          if (msg.selectionStart == msg.selectionEnd && msg.selectionStart > 0) {
-            // Cursor is in the middle of the text
-            converted = deasciify_word_at_cursor(text, msg.selectionStart);
-          } else {
-            converted = deasciifier.turkish_correct_last_word(text);
-          }
-          if (converted) {
-            // Send back deasciified text to content script.
-            sendResponse({
-              "text": converted.text,
-              "selectionStart": msg.selectionStart,
-              "selectionEnd": msg.selectionEnd
-            });
-          }
-        }
-      }
-      break;
-  }
-});
-
-function setBrowserActionUI(currentTabId, toggledCharCnt) {
-  // Show some information on the extension icon:
-  chrome.browserAction.setBadgeText({
-    'text': '' + toggledCharCnt,
-    'tabId': currentTabId
-  });
-  chrome.browserAction.setTitle({
-    'title': toggledCharCnt + MSG_CHARS_REPLACED,
-    'tabId': currentTabId
-  });
-}
-
-function convertSelectedEditableInTab(tab) {
-  if (!tab) {
-    return;
-  }
-  chrome.tabs.executeScript(tab.id, { file: "execute.js" }, function () {
-    chrome.tabs.executeScript(tab.id, { code: "deasciifyActiveElement();" });
-  });
+const commands = {
+  get_suggestion: 'suggest',
+  get_summary: 'summary',
+  get_paraphrase: 'paraphrase',
 };
 
-function ConvertTurkishChars() {
-  // Get the current tab:
-  chrome.tabs.getSelected(null, convertSelectedEditableInTab);
-}
-
-function showNotification(title, text, timeout) {
-  var notification = webkitNotifications.createNotification(
-    ICON_NOTIFICATION,
-    title,
-    text
-  );
-  notification.show();
-  setTimeout(function () { notification.cancel(); }, timeout);
-}
-
-function deasciify_word_at_cursor(text, cursorPos) {
-  var wordBeforeCursor = MEA.TextHelper.getWordBeforeCursor(text, cursorPos);
-  if (wordBeforeCursor) {
-    return deasciifier.deasciifyRange(text, wordBeforeCursor.start, wordBeforeCursor.end);
-  }
-  return null;
-}
-
-// Called when the user clicks on the browser action.
-chrome.browserAction.onClicked.addListener(function (tab) {
-  ConvertTurkishChars();
+chrome.runtime.onInstalled.addListener(() => {
+  chrome.contextMenus.removeAll(() => {
+    for (const [id, { description }] of Object.entries(chrome.runtime.getManifest().commands)) {
+      chrome.contextMenus.create({ id, title: description, contexts: ['selection', 'editable'] });
+    }
+  });
 });
 
-function getContextMenuClickHandler() {
-  return function (info, tab) {
-    convertSelectedEditableInTab(tab);
+// Pass just the user's intent through the popup handoff. Never store the selection.
+const pending = new Map();
+async function openTool(command, tab, frameId = 0) {
+  if (!Object.hasOwn(commands, command) || !tab?.active) return;
+  const intent = { mode: commands[command], frameId, expires: Date.now() + 3000 };
+  pending.set(tab.id, intent);
+  try {
+    await chrome.action.openPopup({ windowId: tab.windowId });
+  } catch {
+    // The active window can disappear before the popup opens.
+    if (pending.get(tab.id) === intent) pending.delete(tab.id);
+    return;
+  }
+  setTimeout(() => {
+    if (pending.get(tab.id) === intent) pending.delete(tab.id);
+  }, 3000);
+}
+chrome.commands.onCommand.addListener((command, tab) => openTool(command, tab));
+chrome.contextMenus.onClicked.addListener((info, tab) =>
+  openTool(info.menuItemId, tab, info.frameId),
+);
+
+// Injected once into the page's isolated world. No typing or selection listeners.
+function readSelection() {
+  let field = document.activeElement;
+  while (field?.shadowRoot?.activeElement) field = field.shadowRoot.activeElement;
+  if (!field || field.matches('iframe, frame, object, embed')) return {};
+  const sensitive = /pass(?:word|wd|code)?|one-time-code|cc-|cvv|cvc|şifre|parola|pwd|\botp\b/i;
+  const hints = ['autocomplete', 'name', 'id', 'aria-label', 'placeholder']
+    .map((name) => field.getAttribute(name) || '')
+    .join(' ');
+  if (
+    (field.tagName === 'INPUT' && !['text', 'search'].includes(field.type)) ||
+    sensitive.test(hints) ||
+    getComputedStyle(field).webkitTextSecurity !== 'none'
+  )
+    return { blocked: true };
+
+  let text;
+  if (field.matches('input, textarea')) {
+    if (field.selectionStart === field.selectionEnd) return {};
+    text = field.value.slice(field.selectionStart, field.selectionEnd);
+  } else {
+    const selection = window.getSelection();
+    if (!selection || selection.isCollapsed) return {};
+    text = selection.toString();
+  }
+  if (text.length > 20000 || [...text].length > 10000) return { tooLong: true };
+  return { text };
+}
+
+async function prepare() {
+  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  if (!tab) return {};
+  const intent = pending.get(tab.id);
+  pending.delete(tab.id);
+  const { mode, frameId = 0 } = intent?.expires > Date.now() ? intent : {};
+  try {
+    const [{ result }] = await chrome.scripting.executeScript({
+      target: { tabId: tab.id, frameIds: [frameId] },
+      func: readSelection,
+    });
+    return { mode, ...result };
+  } catch {
+    // Chrome internal pages and third-party frames are intentionally inaccessible.
+    return { mode, unavailable: true };
   }
 }
-chrome.contextMenus.create({
-  "title": MSG_CONVERT_TURKISH,
-  "type": "normal",
-  "contexts": ["editable"],
-  "onclick": getContextMenuClickHandler()
-});
 
-chrome.commands.onCommand.addListener(function (command) {
-  if (command === "get_suggestion") {
-    chrome.tabs.getCurrent(function (tab) {
-      chrome.tabs.executeScript(null, { file: "execute.js" }, function () {
-        chrome.tabs.executeScript(null, { code: "getSuggestion();" });
-      });
-    });
-  } else if (command === "append_first_suggestion") {
-    chrome.tabs.getCurrent(function (tab) {
-      chrome.tabs.executeScript(null, { file: "execute.js" }, function () {
-        chrome.tabs.executeScript(null, { code: "appendFirstSuggestion();" });
-      });
-    });
-  } else if (command === "append_second_suggestion") {
-    chrome.tabs.getCurrent(function (tab) {
-      chrome.tabs.executeScript(null, { file: "execute.js" }, function () {
-        chrome.tabs.executeScript(null, { code: "appendSecondSuggestion();" });
-      });
-    });
-  } else if (command === "append_third_suggestion") {
-    chrome.tabs.getCurrent(function (tab) {
-      chrome.tabs.executeScript(null, { file: "execute.js" }, function () {
-        chrome.tabs.executeScript(null, { code: "appendThirdSuggestion();" });
-      });
-    });
-  } else if (command === "get_paraphrase") {
-    chrome.tabs.getCurrent(function (tab) {
-      chrome.tabs.executeScript(null, { file: "execute.js" }, function () {
-        chrome.tabs.executeScript(null, { code: "getParaphrase();" });
-      });
-    });
-  } else if (command === "get_summary") {
-    chrome.tabs.getCurrent(function (tab) {
-      chrome.tabs.executeScript(null, { file: "execute.js" }, function () {
-        chrome.tabs.executeScript(null, { code: "getSummary();" });
-      });
-    });
+async function request({ mode, text, confirmed }) {
+  const quote = mode === 'paraphrase';
+  if (
+    !Object.values(commands).includes(mode) ||
+    (quote && confirmed !== true) ||
+    typeof text !== 'string' ||
+    !text.trim() ||
+    [...text].length > (quote ? 300 : 10000)
+  ) {
+    return { error: 'Metni ve işlem seçimini kontrol edin.' };
   }
-});
-
-Deasciifier.onPatternListLoaded = function (patternListV2) {
-  Deasciifier.init(patternListV2);
+  const signal = AbortSignal.timeout(15000);
+  try {
+    const response = await fetch('http://127.0.0.1:5000/' + mode, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text }),
+      credentials: 'omit',
+      redirect: 'error',
+      referrerPolicy: 'no-referrer',
+      cache: 'no-store',
+      signal,
+    });
+    const data = await response.json();
+    if (!response.ok || data?.error) {
+      const errors = {
+        400: 'Geçerli bir metin girin.',
+        413: 'Daha kısa bir metinle deneyin.',
+        502: 'Vikisöz’e ulaşılamadı. Daha sonra tekrar deneyin.',
+        503: 'Kelime önerileri şu anda kullanılamıyor.',
+        504: 'Arama zaman aşımına uğradı.',
+      };
+      if (quote && response.status === 404) return { error: 'Vikisöz’de eşleşme bulunamadı.' };
+      return { error: errors[response.status] || 'İşlem tamamlanamadı. Yeniden deneyin.' };
+    }
+    const output = data?.[mode === 'suggest' ? 'prediction' : mode];
+    if (typeof output !== 'string') return { error: 'Sunucu yanıtı okunamadı.' };
+    const words =
+      mode === 'suggest' && Array.isArray(data.suggestions)
+        ? data.suggestions.filter((word) => typeof word === 'string' && word.trim()).slice(0, 3)
+        : [];
+    return { output, words };
+  } catch (error) {
+    if (signal.aborted) return { error: 'İşlem zaman aşımına uğradı. Yeniden deneyin.' };
+    if (error instanceof SyntaxError) return { error: 'Sunucu yanıtı okunamadı.' };
+    return {
+      error:
+        'Yerel sunucuya ulaşılamadı. 127.0.0.1:5000 adresinde sunucuyu başlatıp yeniden deneyin.',
+    };
+  }
 }
+
+chrome.runtime.onMessage.addListener((message, sender, respond) => {
+  if (sender.id !== chrome.runtime.id || sender.url !== chrome.runtime.getURL('popup.html'))
+    return;
+  if (!['prepare', 'run'].includes(message?.type)) return;
+  const work = message.type === 'prepare' ? prepare() : request(message);
+  work.then(respond, () => respond({ error: 'İşlem tamamlanamadı. Yeniden deneyin.' }));
+  return true;
+});
