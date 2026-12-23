@@ -99,6 +99,27 @@ class ApiTests(unittest.TestCase):
             self.assertEqual(response.status_code, expected)
             self.assertNotIn("Access-Control-Allow-Origin", response.headers)
 
+    @patch.object(main.requests, "get")
+    def test_ambiguous_requests_never_start_an_external_search(self, get):
+        for data in ['{"text":"bir","text":"iki"}', '{"text":"bir","extra":false}',
+                     '{"text":{"text":"iki"}}']:
+            response = self.client.post("/paraphrase", data=data, content_type="application/json")
+            self.assert_error(response, 400)
+        crossed = self.client.post("/paraphrase", json={"text": "Deneme"},
+                                   headers={"Sec-Fetch-Site": "cross-site"})
+        self.assert_error(crossed, 403)
+        self.assertEqual(self.client.get("/", base_url="http://other.example").status_code, 400)
+        get.assert_not_called()
+
+    def test_optional_mask_input_is_checked_before_model_import(self):
+        if __package__:
+            from .bert import fill_mask
+        else:
+            from bert import fill_mask
+        for phrase in ["", "Bir söz", "[MASK] [MASK]", ("a" * 10_000) + "[MASK]"]:
+            with self.assertRaises(ValueError):
+                fill_mask(phrase)
+
     @patch.object(main, "local_model", side_effect=FileNotFoundError("path"))
     def test_missing_corpus(self, model):
         result = self.client.post("/suggest", json={"text": "Merhaba"})

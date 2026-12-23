@@ -1,6 +1,7 @@
 """Null Pointer local API. Only an explicit attribution request leaves this app."""
 
 import json
+import os
 import re
 import unicodedata
 
@@ -15,6 +16,10 @@ else:
 
 app = Flask(__name__, static_url_path="", static_folder="public")
 app.config["MAX_CONTENT_LENGTH"] = 64 * 1024
+# App Engine routes its configured domains. A local server should accept
+# requests only through the loopback names used by the desk and extension.
+if os.environ.get("GAE_ENV") != "standard":
+    app.config["TRUSTED_HOSTS"] = ["127.0.0.1", "localhost", "[::1]"]
 app.json.ensure_ascii = False
 
 WIKIQUOTE_URL = "https://tr.wikiquote.org/w/api.php"
@@ -29,9 +34,9 @@ def check_request():
     # A browser can issue simple text/plain requests without a preflight.
     # Refuse unrelated sites before a request can trigger a Wikiquote lookup.
     origin = request.headers.get("Origin")
-    if request.method == "POST" and origin:
-        extension = re.fullmatch(r"chrome-extension://[a-p]{32}", origin)
-        if not extension and (origin != request.host_url.rstrip("/") or
+    if request.method == "POST":
+        extension = re.fullmatch(r"chrome-extension://[a-p]{32}", origin or "")
+        if not extension and ((origin is not None and origin != request.host_url.rstrip("/")) or
                               request.headers.get("Sec-Fetch-Site") == "cross-site"):
             return jsonify(error="Use the local page or Chrome extension."), 403
 
@@ -64,6 +69,13 @@ def http_error(error):
     return response
 
 
+def text_object(pairs):
+    """Validate the field list before JSON collapses duplicate names."""
+    if len(pairs) != 1 or pairs[0][0] != "text" or not isinstance(pairs[0][1], str):
+        raise BadRequest("Provide exactly one text string.")
+    return dict(pairs)
+
+
 def request_text(limit=10_000):
     if request.mimetype != "text/plain" and not request.is_json:
         raise UnsupportedMediaType("Use text/plain or application/json with a text field.")
@@ -73,8 +85,8 @@ def request_text(limit=10_000):
     try:
         text = request.get_data(cache=False).decode("utf-8-sig")
         if request.is_json:
-            body = json.loads(text)
-            if not isinstance(body, dict) or not isinstance(body.get("text"), str):
+            body = json.loads(text, object_pairs_hook=text_object)
+            if not isinstance(body, dict):
                 raise BadRequest("Provide a JSON object with a text string.")
             text = body["text"]
             text.encode("utf-8")  # JSON escapes may contain unpaired surrogates

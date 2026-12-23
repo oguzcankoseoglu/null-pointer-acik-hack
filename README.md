@@ -57,7 +57,7 @@ The extension reads a selection on request. Suggestions use Turkish word sequenc
 
 ### API and checks
 
-Send a POST with UTF-8 `text/plain` or JSON such as `{"text":"Güzel bir"}`. The request limit is 64 KiB. Errors return JSON with an `error` field.
+Send a POST with UTF-8 `text/plain` or JSON containing exactly one field, such as `{"text":"Güzel bir"}`. The request limit is 64 KiB. The local service accepts loopback hostnames only. Errors return JSON with an `error` field.
 
 | Endpoint | Character limit | Response |
 | --- | ---: | --- |
@@ -75,7 +75,7 @@ node --test chrome_extension/test/*.cjs
 ### Optional experiments
 
 - For the recurrent model, install `tensorflow>=2.18,<2.21` in a separate Python environment. Run `python backend/tensor_tr.py --train 1 --prompt "Sait Faik"` to train and save weights under `backend/models`. Omit `--train 1` to reuse them.
-- To try masked word completion, install `torch` and `transformers` and run `python backend/bert.py "Benim en [MASK] sevdiğim şey."`. The first run downloads multilingual BERT from Hugging Face.
+- To try masked word completion, install `torch`, `transformers` and `safetensors` and run `python backend/bert.py "Benim en [MASK] sevdiğim şey."`. The first run downloads [a pinned revision of multilingual BERT](https://huggingface.co/google-bert/bert-base-multilingual-cased/tree/3f076fdb1ab68d5b2880cb87a0886f315b8146f8). The experiment loads SafeTensors weights and disables remote model code.
 - The standalone C text filter reads from standard input. Compile it with `cc -std=c11 backend/punctuation_deleter.c -o sentences` and run `./sentences < input.txt > sentences.txt` with distinct file names.
 
 The local server uses the corpus directly. Keep it on loopback for personal use. Older revisions contained development TLS material. Treat those keys as public and replace any copies still in use.

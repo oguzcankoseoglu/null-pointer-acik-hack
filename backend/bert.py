@@ -2,18 +2,23 @@
 
 import argparse
 
+MODEL = "google-bert/bert-base-multilingual-cased"
+REVISION = "3f076fdb1ab68d5b2880cb87a0886f315b8146f8"
+
 
 def fill_mask(text):
+    if not isinstance(text, str) or len(text) > 10_000 or text.count("[MASK]") != 1:
+        raise ValueError("Use one [MASK] and at most 10,000 characters.")
     import torch
     from transformers import AutoModelForMaskedLM, AutoTokenizer
 
-    name = "google-bert/bert-base-multilingual-cased"
-    tok = AutoTokenizer.from_pretrained(name)
+    options = {"revision": REVISION, "trust_remote_code": False}
+    tok = AutoTokenizer.from_pretrained(MODEL, **options)
     inputs = tok(text, return_tensors="pt")
     positions = (inputs["input_ids"][0] == tok.mask_token_id).nonzero(as_tuple=True)[0]
     if len(positions) != 1 or inputs["input_ids"].shape[1] > 512:
         raise ValueError("Use one [MASK] and at most 512 tokens including special tokens.")
-    model = AutoModelForMaskedLM.from_pretrained(name).eval()
+    model = AutoModelForMaskedLM.from_pretrained(MODEL, use_safetensors=True, **options).eval()
     with torch.inference_mode():
         logits = model(**inputs).logits[0, positions.item()]
         candidates = logits.topk(3).indices.tolist()

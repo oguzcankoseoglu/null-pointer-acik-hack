@@ -1,3 +1,3 @@
-Flask>=3.1,<4
-requests>=2.32.5,<3
-gunicorn>=23,<27 ; platform_system != "Windows"
+Flask>=3.1.3,<4
+requests>=2.34.2,<3
+gunicorn>=26.2.0,<27 ; platform_system != "Windows"
