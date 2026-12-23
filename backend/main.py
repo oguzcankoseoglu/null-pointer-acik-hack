@@ -2,6 +2,7 @@
 
 import json
 import re
+import unicodedata
 
 from flask import Flask, jsonify, request
 import requests
@@ -30,7 +31,8 @@ def check_request():
     origin = request.headers.get("Origin")
     if request.method == "POST" and origin:
         extension = re.fullmatch(r"chrome-extension://[a-p]{32}", origin)
-        if not extension and origin != request.host_url.rstrip("/"):
+        if not extension and (origin != request.host_url.rstrip("/") or
+                              request.headers.get("Sec-Fetch-Site") == "cross-site"):
             return jsonify(error="Use the local page or Chrome extension."), 403
 
 
@@ -38,6 +40,12 @@ def check_request():
 def response_headers(response):
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["Referrer-Policy"] = "no-referrer"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
+    response.headers["Content-Security-Policy"] = (
+        "default-src 'self'; base-uri 'none'; frame-ancestors 'none'; "
+        "object-src 'none'; form-action 'self'; connect-src 'self'"
+    )
     if request.method == "POST":
         response.headers["Cache-Control"] = "no-store"
     return response
@@ -128,6 +136,8 @@ def wikiquote_title(text):
     title = results[0]["title"]
     if not isinstance(title, str) or not title.strip() or len(title) > 300:
         raise ValueError("Invalid page title")
+    if any(unicodedata.category(char) in {"Cc", "Cf", "Cs"} for char in title):
+        raise ValueError("Invalid page title")
     title.encode("utf-8")
     return title.strip()
 
@@ -139,7 +149,7 @@ def paraphrase():
         title = wikiquote_title(text)
     except requests.Timeout:
         return jsonify(error="Wikiquote timed out. Try again later."), 504
-    except (requests.RequestException, ValueError, KeyError, TypeError, RecursionError):
+    except (requests.RequestException, ValueError, KeyError, IndexError, TypeError, RecursionError):
         return jsonify(error="Wikiquote is unavailable. Try again later."), 502
     if not title:
         return jsonify(error="No matching Turkish Wikiquote page found."), 404

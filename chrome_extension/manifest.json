@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "minimum_chrome_version": "127",
   "name": "Null Pointer · Benimle Yaz",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "description": "Seçtiğiniz Türkçe metni özetleyin, sonraki kelimeyi bulun veya onayınızla Vikisöz'de alıntı arayın.",
   "icons": { "128": "images/Logo.png" },
   "background": { "service_worker": "background.js" },

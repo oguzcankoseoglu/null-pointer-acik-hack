@@ -3,86 +3,108 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Benimle Yaz · Türkçe yazı asistanı</title>
+    <title>Benimle Yaz · Türkçe metin düzenleyici</title>
     <link rel="icon" href="/img/Logo.png" />
     <link rel="stylesheet" href="/style.css" />
-    <script src="/index.js" defer></script>
+    <script type="module" src="/index.js"></script>
   </head>
   <body>
     <main>
       <header>
-        <div>
-          <p class="kicker">Türkçe yazı asistanı</p>
-          <h1>Benimle <em>Yaz</em></h1>
-          <p class="intro">
-            Bir sonraki kelimeyi bulun, metninizi özetleyin veya bir alıntı arayın.
-          </p>
-        </div>
-        <div class="art"><img src="/img/Logo.png" alt="" /></div>
-      </header>
-
-      <section class="paper" aria-label="Yazı alanı">
-        <div class="tools">
-          <label for="textbox">Metniniz</label>
+        <h1>Benimle <em>Yaz</em></h1>
+        <nav aria-label="Dosya">
           <button id="sample" type="button">Örnek metinle başla</button>
-          <button id="undo" type="button" hidden>Son kelimeyi geri al</button>
-        </div>
-        <textarea
-          id="textbox"
-          rows="5"
-          spellcheck="true"
-          aria-describedby="hint"
-          placeholder="Bir sabah vapura bindiğimde…"
-          aria-keyshortcuts="Control+Enter Meta+Enter"
-        ></textarea>
-        <div class="counter">
-          <span id="hint">Kelime önerisi için <kbd>Ctrl</kbd> + <kbd>Enter</kbd></span>
-          <span id="count">0 / 10.000</span>
-        </div>
-        <div class="actions">
-          <button id="suggest" type="button" class="primary">
+          <button id="undo" type="button" hidden>Kelimeyi geri al</button>
+          <button id="open" type="button" title="UTF-8 metin dosyası aç">
             <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M3 20l5-1L21 6l-4-4L4 15zM14 5l4 4M3 21h18" />
-            </svg>
-            Kelime öner
+              <path d="M2 19V5h7l3 3h8v3M2 19l3-8h17l-3 8z" /></svg
+            >Dosya aç
           </button>
-          <button id="summary" type="button">
+          <input id="draft" type="file" accept=".txt,text/plain" hidden />
+          <button id="copy" type="button">
             <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M3 5h18M3 10h14M3 15h18M3 20h10" />
-            </svg>
-            Özet çıkar
+              <path d="M15 5V3H4v13h2M9 8h11v13H9z" /></svg
+            >Kopyala
           </button>
-          <button id="quote" type="button" aria-haspopup="dialog">
+          <button id="download" type="button" title="Metni .txt dosyası olarak indir">
             <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path
-                d="M10 5C5 6 3 10 3 15v4h7v-7H6q0-3 4-5zM21 5c-5 1-7 5-7 10v4h7v-7h-4q0-3 4-5z"
-              />
-            </svg>
-            Alıntı ara
+              <path d="M12 2v13m-5-5 5 5 5-5M4 15v5h16v-5" /></svg
+            >İndir <span>.txt</span>
           </button>
-        </div>
-        <div id="result" aria-live="polite" aria-atomic="true" hidden>
-          <h2 id="heading"></h2>
-          <p id="output"></p>
-          <div id="options"></div>
-        </div>
-      </section>
-      <p class="privacy">
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <rect x="4" y="10" width="16" height="11" rx="2" />
-          <path d="M7 10V7a5 5 0 0 1 10 0v3M12 14v3" />
-        </svg>
-        <span
-          >Öneri ve özet bu sunucuda hazırlanır. Yalnızca onayladığınız arama Vikisöz’e
-          gönderilir.</span
-        >
-      </p>
+        </nav>
+      </header>
+      <div class="columns">
+        <section class="page" aria-label="Yazı alanı">
+          <div class="folio">
+            <label for="textbox" id="filename">Taslak</label>
+            <div class="counts">
+              <span id="word-count">0 kelime</span><span id="count">0 / 10.000</span>
+            </div>
+          </div>
+          <textarea
+            id="textbox"
+            rows="10"
+            spellcheck="true"
+            autocomplete="off"
+            aria-describedby="hint"
+            placeholder="Yazmaya başlayın veya bir metin yapıştırın."
+            aria-keyshortcuts="Control+Enter Meta+Enter"
+          ></textarea>
+          <div class="bottom">
+            <p id="hint">Kelime önerisi için <kbd id="modkey">Ctrl</kbd> + <kbd>Enter</kbd></p>
+            <span id="notice" role="status"></span>
+          </div>
+        </section>
+        <aside aria-label="Yazı araçları">
+          <div class="actions">
+            <button type="button" id="suggest">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="m3 20 1-5L17 2l4 4L8 19zm11-15 4 4M3 21h18" />
+              </svg>
+              Kelime öner
+            </button>
+            <button type="button" id="summary">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M2 5h19M2 10h14M2 15h19M2 20h10" />
+              </svg>
+              <span>Özet çıkar</span>
+            </button>
+            <button type="button" id="quote" aria-haspopup="dialog">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path
+                  d="M10 5C5 6 3 10 3 15v4h7v-7H6q0-3 4-5zM21 5c-5 1-7 5-7 10v4h7v-7h-4q0-3 4-5z"
+                />
+              </svg>
+              Alıntı ara
+            </button>
+          </div>
+          <div class="note" id="help">
+            <h2>Metnin içinde</h2>
+            <p>
+              İmleci bir kelimenin sonuna getirin. <strong>Kelime öner</strong> ile cümleye oradan
+              devam edin.
+            </p>
+            <p>Bir bölümü özetlemek için o kısmı seçin. Seçim yoksa metnin tamamı kullanılır.</p>
+          </div>
+          <div id="result" class="note" aria-live="polite" aria-atomic="true" hidden>
+            <h2 id="heading"></h2>
+            <p id="output"></p>
+            <div id="options"></div>
+            <button id="copy-summary" type="button" hidden>Özeti kopyala</button>
+          </div>
+        </aside>
+      </div>
       <footer>
-        <strong>Null Pointer · AçıkHack 2019</strong>
-        <span>Oğuz Can Köseoğlu · Kenan Soylu · Evren Geydirici</span>
+        <p>
+          Metniniz kaydedilmez. Öneri ve özet bu sunucuda hazırlanır. Yalnızca onayladığınız arama
+          Vikisöz’e iletilir.
+        </p>
+        <p class="credits">
+          Oğuz Can Köseoğlu · Kenan Soylu · Evren Geydirici
+          <span>Null Pointer · AçıkHack 2019</span>
+        </p>
       </footer>
     </main>
-
     <dialog id="lookup" aria-labelledby="lookup-title" aria-describedby="disclosure">
       <form id="search">
         <h2 id="lookup-title">Vikisöz’de alıntı ara</h2>
@@ -90,20 +112,31 @@
           Yalnızca aşağıdaki arama ifadesi Vikisöz’e (Wikiquote) gönderilir. Özel bilgilerinizi
           paylaşmayın.
         </p>
-        <label for="query">Konu veya kişi</label>
+        <label for="query">Söz, konu veya kişi</label>
         <input
           id="query"
           type="text"
+          autocomplete="off"
           placeholder="Örneğin, İstanbul"
           maxlength="300"
           required
           pattern=".*\S.*"
           autofocus
         />
-        <div class="actions">
-          <button id="cancel" type="button">Vazgeç</button>
-          <button class="primary" type="submit">Gönder ve ara</button>
+        <div class="decide">
+          <button id="cancel" type="button">Vazgeç</button
+          ><button class="primary" type="submit">Gönder ve ara</button>
         </div>
+      </form>
+    </dialog>
+    <dialog id="replace" aria-labelledby="replace-title">
+      <h2 id="replace-title">Yeni dosya açılsın mı?</h2>
+      <p>
+        Açık taslağınızın yerini seçtiğiniz dosya alacak. Taslağınızı saklamak için önce indirin.
+      </p>
+      <form method="dialog" class="decide">
+        <button value="cancel" autofocus>Vazgeç</button>
+        <button value="replace" class="primary">Taslağı değiştir</button>
       </form>
     </dialog>
   </body>

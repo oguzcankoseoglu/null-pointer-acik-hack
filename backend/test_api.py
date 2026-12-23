@@ -139,3 +139,26 @@ class ApiTests(unittest.TestCase):
         check(502)
         get.side_effect = requests.Timeout("sensitive")
         check(504)
+
+    def test_browser_permissions_and_plain_content_policy(self):
+        for path in ["/", "/index.js", "/draft.mjs"]:
+            response = self.client.get(path)
+            self.addCleanup(response.close)
+            self.assertEqual(response.status_code, 200)
+            policy = response.headers["Content-Security-Policy"]
+            self.assertIn("frame-ancestors 'none'", policy)
+            self.assertIn("default-src 'self'", policy)
+            self.assertNotIn("unsafe-inline", policy)
+            self.assertEqual(response.headers["Referrer-Policy"], "no-referrer")
+            self.assertEqual(response.headers["X-Content-Type-Options"], "nosniff")
+            self.assertEqual(response.headers["X-Frame-Options"], "DENY")
+
+    @patch.object(main.requests, "get")
+    def test_external_titles_with_format_controls_are_rejected(self, get):
+        response = get.return_value.__enter__.return_value
+        response.status_code = 200
+        for title in ["Ankara\n", "Şair\u202eabc", 11, None]:
+            payload = {"query": {"search": [{"title": title}]}}
+            response.iter_content.return_value = [json.dumps(payload).encode()]
+            result = self.client.post("/paraphrase", json={"text": "Şair"})
+            self.assert_error(result, 502)

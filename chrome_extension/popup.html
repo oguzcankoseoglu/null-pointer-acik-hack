@@ -2,71 +2,69 @@
 <html lang="tr">
   <head>
     <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Benimle Yaz</title>
     <link rel="stylesheet" href="popup.css" />
-    <script src="popup.js" defer></script>
+    <script type="module" src="popup.js"></script>
   </head>
   <body>
     <header>
-      <div>
-        <p class="kicker">Türkçe yazı asistanı</p>
-        <h1>Benimle <em>Yaz</em></h1>
-      </div>
-      <div class="art"><img src="images/Logo.png" alt="" /></div>
+      <h1>Benimle <em>Yaz</em></h1>
+      <button id="sample" type="button">Örnek metinle başla</button>
+      <button id="undo" type="button" hidden>Kelimeyi geri al</button>
+      <button id="copyText" type="button" hidden>Metni kopyala</button>
     </header>
     <main>
-      <div class="tools">
-        <label for="source">Metniniz</label>
-        <button id="sample">Örnek metinle başla</button>
-        <button id="undo" hidden>Son kelimeyi geri al</button>
+      <div class="row">
+        <label for="source" id="word-count">Taslak</label>
+        <span id="count"></span>
       </div>
       <textarea
         id="source"
         placeholder="Sayfada bir metin seçin veya buraya yazın…"
-        rows="3"
+        rows="4"
         spellcheck="false"
         autocomplete="off"
         aria-describedby="count"
+        aria-keyshortcuts="Control+Enter Meta+Enter"
       ></textarea>
-      <div class="row">
-        <span id="count"></span>
-        <button id="copyText" hidden>Metni kopyala</button>
-      </div>
       <div class="actions">
-        <button id="suggest" title="Ctrl+Boşluk">Kelime öner</button>
-        <button id="summary" title="Alt+S">Özet çıkar</button>
-        <button id="quote" title="Alt+P" aria-expanded="false" aria-controls="consent">
+        <button id="suggest" type="button" title="Ctrl+Enter">Kelime öner</button>
+        <button id="summary" type="button">Özet çıkar</button>
+        <button id="quote" type="button" aria-expanded="false" aria-controls="consent">
           Alıntı ara
         </button>
       </div>
-      <section id="consent" hidden>
+      <form id="consent" hidden>
+        <label for="query">Vikisöz’de arama</label>
+        <input
+          id="query"
+          type="text"
+          autocomplete="off"
+          placeholder="Söz, konu veya kişi"
+          required
+        />
         <p>
-          Yukarıdaki metin <strong>Vikisöz’e (Wikiquote)</strong> arama ifadesi olarak
-          gönderilecek. Özel bilgilerinizi paylaşmayın.
+          Yalnızca bu ifade Vikisöz’e (Wikiquote) gönderilecek. Özel bilgilerinizi paylaşmayın.
         </p>
         <div class="row">
-          <button id="cancel">Vazgeç</button><button id="confirm">Vikisöz’de ara ↗</button>
+          <button type="button" id="cancel">Vazgeç</button>
+          <span id="remaining"></span>
+          <button type="submit" id="confirm">Gönder ve ara</button>
         </div>
-      </section>
+      </form>
       <p id="status" role="status" hidden></p>
       <section id="result" aria-live="polite" hidden>
         <div class="row">
           <h2 id="heading"></h2>
-          <button id="copyResult">Kopyala</button>
+          <button id="copyResult" type="button">Kopyala</button>
         </div>
         <p id="output"></p>
         <div id="words"></div>
       </section>
     </main>
     <footer>
-      <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true">
-        <rect x="4" y="10" width="16" height="11" rx="2" />
-        <path d="M7 10V7a5 5 0 0 1 10 0v3M12 14v3" />
-      </svg>
-      <span
-        >Öneri ve özet bilgisayarınızda hazırlanır. Yalnızca onayladığınız arama Vikisöz’e
-        gönderilir.</span
-      >
+      Öneri ve özet bilgisayarınızda hazırlanır. Yalnızca onayladığınız arama Vikisöz’e iletilir.
     </footer>
   </body>
 </html>
